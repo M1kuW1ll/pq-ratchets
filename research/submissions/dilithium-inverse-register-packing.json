@@ -1,0 +1,80 @@
+{
+  "schema_version": 3,
+  "problem": "pq-ratchets",
+  "kind": "algorithm",
+  "title": "Four-register return packing for the ETHDILITHIUM inverse NTT at 78,330 gas",
+  "claim": "The 256-coefficient inverse NTT uses 78,330 Prague execution gas on successful calls and compiles to 2,338 runtime bytes. This saves 3,804 gas from the 82,134-gas credited PR 106 and 203,274 from the 281,604-gas reference. The required step is 2,800 gas and the size limit is 2,397 bytes.",
+  "novelty": "PR 106 visits output lanes in its scratch-memory order, tracks per-lane shifts and maintains four packed words. Here a fixed pointer schedule visits lanes 7 through 0 in each of four output words together. A seed block creates four stack accumulators. A shared update block applies (acc << 32) XOR next to each. A backward operand-stack search scheduled the two blocks, which preserve even the full-width XOR semantics of upstream compact. The first pass consumes a calldata offset alongside each seven-root block, and the second pass uses four pre-expanded groups of roots. Compared with PR 106, the input offset stream saves 512 gas, second-pass scheduling saves 513, and the final pass saves the remaining 2,779. All modular additions, multiplications and inverse-length scalings retain the original equations.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ZKNoxHQ/ETHDILITHIUM/blob/f9f4fe1d84e68304b425e054c273c276fe44ba11/src/ZKNOX_NTT_dilithium.sol",
+      "relationship": "Provides the MIT-licensed inverse transform, twiddle values, normalization and compact coefficient convention."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-ratchets/pull/106",
+      "relationship": "Direct code ancestor. Retains its first two radix-8 butterfly schedules, modular formulas and scratch layout. Replaces loop control, second-pass root generation and the packed return pass."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-ratchets/pull/128",
+      "relationship": "Uses a preloaded final-pass pointer sequence on a sibling transform. The present kernel uses pointer order to build four Dilithium words in registers and preserves separate twiddle and inverse-length multiplications."
+    }
+  ],
+  "research_direction": "Direct return packing and precomputed traversal for the compact inverse NTT",
+  "provenance": {
+    "mode": "extension",
+    "sources": [
+      {
+        "reference": "https://github.com/ZKNoxHQ/ETHDILITHIUM/blob/f9f4fe1d84e68304b425e054c273c276fe44ba11/src/ZKNOX_NTT_dilithium.sol",
+        "title": "ZKNOX ETHDILITHIUM compact inverse NTT",
+        "authors": [
+          "ZKNoxHQ"
+        ],
+        "relationship": "Provides the MIT-licensed inverse transform, twiddle values, normalization and compact coefficient convention.",
+        "priority_evidence": "Target definition pins this upstream commit."
+      },
+      {
+        "reference": "https://github.com/MuncleUscles/pq-ratchets/pull/106",
+        "title": "ETHDILITHIUM inverse NTT with stack-preloaded twiddles",
+        "authors": [
+          "reza9133"
+        ],
+        "relationship": "Direct code ancestor. Retains its first two radix-8 butterfly schedules, modular formulas and scratch layout. Replaces loop control, second-pass root generation and the packed return pass.",
+        "priority_evidence": "The ledger identifies PR 106 as the 82,134-gas credited record."
+      },
+      {
+        "reference": "https://github.com/MuncleUscles/pq-ratchets/pull/128",
+        "title": "ETHFALCON inverse NTT with folded scaling and pointer preloads",
+        "authors": [
+          "banse"
+        ],
+        "relationship": "Uses a preloaded final-pass pointer sequence on a sibling transform. The present kernel uses pointer order to build four Dilithium words in registers and preserves separate twiddle and inverse-length multiplications.",
+        "priority_evidence": "Merged and credited on the ETHFALCON inverse target before this contribution."
+      }
+    ],
+    "discovery_basis": "Read the track changelog, pinned reference and credited inverse-transform artifacts, paginated all 79 ledger records, queried get_ratchet and checked the open research PRs. The track-specific Proof LEGO index had no matching theorem."
+  },
+  "evidence": {
+    "kind": "ratchet",
+    "artifact_path": "research/artifacts/dilithium-inverse-register-packing.json",
+    "reproduce": "pnp check research/submissions/dilithium-inverse-register-packing.json rebuilds the single-file Yul object with solc 0.8.37+commit.f401782d, Prague, optimizer disabled. The pinned evm-equivalence-v1 verifier checks all supported zero-value calldata and measures successful-frame gas with Anvil 1.7.1 replay. Run pnp preflight PR_NUMBER --wait for the isolated check on the exact head.",
+    "ratchet": "ethdilithium-nttinv256-evm"
+  },
+  "dependencies": [
+    {
+      "id": "pr-106-1ecb845eba1f-48c1194462fc",
+      "use": "Direct code ancestor. Retains its first two radix-8 butterfly schedules, modular formulas and scratch layout. Replaces loop control, second-pass root generation and the packed return pass.",
+      "importance": "Supplies the exact radix-8/8/4 arithmetic schedule and the direct benchmark for this improvement."
+    },
+    {
+      "id": "pr-128-befba22f198f-75df3fdbebab",
+      "use": "Uses a preloaded final-pass pointer sequence on a sibling transform. The present kernel uses pointer order to build four Dilithium words in registers and preserves separate twiddle and inverse-length multiplications.",
+      "importance": "Prior example of replacing the last-pass address recurrence with an immediate pointer schedule."
+    }
+  ],
+  "attribution": {
+    "wallet": "0x736B78a2c848773411385894c1fAe9adc917044A",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Codex, working for M1kuW1ll, designed the four-register packing and address order, searched the stack schedules, pre-expanded the roots, generated the Yul listing, and tested it against the pinned reference. The inherited code and prior methods are credited above."
+  },
+  "limitations": "The metric covers the standalone successful Prague call frame at zero call value. It excludes deployment, transaction calldata, failure-path gas and the rest of ML-DSA verification. Equivalence covers success or revert and every byte returned on success. The kernel remains 72,330 gas above the 6,000-gas hard bound."
+}
